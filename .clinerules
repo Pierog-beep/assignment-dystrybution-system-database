@@ -1,0 +1,30 @@
+# Zasady projektu: System Dystrybucji Towarów między magazynami
+
+## Stack technologiczny
+- Java 25 (25.0.1 LTS), Spring Boot 3.5+ (lub 4.x), Maven
+- Spring Web, Spring JDBC (`JdbcTemplate` / `JdbcClient`), Spring Security
+- Brak Hibernate / Spring Data JPA — wszystkie zapytania do bazy mają być pisane w czystym SQL.
+- Migracje / schemat: `src/main/resources/schema.sql` oraz dane startowe `src/main/resources/data.sql` (Spring nie modyfikuje samodzielnie struktury tabel).
+- Frontend: Thymeleaf + czysty, estetyczny CSS (ciemny pasek boczny, jasne karty, miętowo-zielony akcent #d1fae5 / #10b981)
+
+## Baza danych i RBAC na poziomie SQL
+- Baza danych: PostgreSQL 16 (uruchamiany lokalnie przez `docker-compose.yml`).
+- Wszystkie role (`rola_wlasciciel`, `rola_logistyk`, `rola_magazynier`, `rola_kierowca`) i uprawnienia (`GRANT`) muszą być zdefiniowane bezpośrednio w skrypcie `src/main/resources/schema.sql`.
+- Zamiast `AbstractRoutingDataSource` użyj prostego mechanizmu `SET LOCAL ROLE <nazwa_roli>` przed wykonywaniem zapytań w transakcji (np. przez małą metodę pomocniczą w repozytorium lub interceptor), aby baza PostgreSQL realnie egzekwowała uprawnienia `GRANT` dla zalogowanego użytkownika.
+
+## Architektura
+- `src/main/java/pl/logistyka/model` – zwykłe klasy Javy / rekordy (POJO) odpowiadające tabelom w bazie (bez adnotacji JPA/`@Entity`).
+- `src/main/java/pl/logistyka/repository` – klasy z ręcznymi zapytaniami SQL (Spring `JdbcTemplate` / `JdbcClient`) oraz metodą pomocniczą do ustawiania roli `SET LOCAL ROLE`.
+- `src/main/java/pl/logistyka/service` – logika biznesowa (walidacja limitów paletowych, obliczanie kosztów paliwa i marży, zmiana tras, obsługa błędów).
+- `src/main/java/pl/logistyka/controller` – kontrolery MVC (Thymeleaf) obsługujące żądania HTTP.
+- `src/main/java/pl/logistyka/config` – konfiguracja Spring Security (RBAC: WLASCICIEL, LOGISTYK, MAGAZYNIER, KIEROWCA).
+- `src/main/resources/templates` – widoki HTML (layout z menu bocznym zależnym od roli).
+- `src/main/resources/static/css` – style CSS dopasowane do projektu z Figmy.
+
+## Zasady dla agenta
+- Wszystkie teksty w interfejsie użytkownika oraz komunikaty błędów mają być w języku polskim.
+- Hasła muszą być hashowane przez `BCryptPasswordEncoder`.
+- Utrzymuj minimalną liczbę zależności zewnętrznych w `pom.xml`.
+- Nie usuwaj istniejących komentarzy ani indeksów/ograniczeń CHECK ze schematu bazy danych.
+- Pracuj małymi krokami – po każdym etapie upewnij się, że projekt kompiluje się przez `mvn compile`.
+- Nie pisz w kodzie dużej ilości komentarzy. Pisz je tylko w tych miejscach gdzie uważasz że są absolutnie potrzebne. 
